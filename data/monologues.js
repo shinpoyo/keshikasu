@@ -48,9 +48,9 @@
       m('つくえがせまくなってきた', 'The desk is getting crowded.')
     ],
     evolve: [
-      m('何か変わった気がする', 'Something feels different.'),
-      m('見た目はそんなに変わってない', 'I do not look that different.'),
-      m('進化って、こういう感じ？', 'Is this what evolving feels like?'),
+      m('はじめまして。カスです', 'Hello. I am a crumb.'),
+      m('前のカスは、ずかんで休んでる', 'The old crumb is resting in the Crumbpedia.'),
+      m('今日から、ぼくの番', 'It is my turn now.'),
       m('大げさだった', 'That was a bit dramatic.')
     ],
     mix: [

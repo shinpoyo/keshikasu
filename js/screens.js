@@ -6,7 +6,7 @@
   var S = function () { return K.state; };
   var t = function (k, v) { return K.t(k, v); };
   var esc = function (s) { return K.ui.esc(s); };
-  var VERSION = '0.63'; // index.html の ?v= と そろえる（ブラウザの キャッシュで 古い js が のこらないように）。せっていの いちばん下に 出す
+  var VERSION = '0.64'; // index.html の ?v= と そろえる（ブラウザの キャッシュで 古い js が のこらないように）。せっていの いちばん下に 出す
 
   function show(id) {
     ['screen-naming', 'screen-game'].forEach(function (s) { $(s).hidden = s !== id; });
@@ -62,6 +62,7 @@
   };
 
   // ---------- チュートリアル（3ステップ） ----------
+  var coachNarrow = null; // いまの 説明は スマホの 形の もの か
   SC.coach = function () {
     var s = S();
     var el = $('coach');
@@ -69,7 +70,8 @@
     if (s.tutorial >= 9) { el.hidden = true; return; }
     if (s.tutorial === 0) s.tutorial = 1;
     var step = s.tutorial;
-    var body = step === 2 && K.ui.narrow() ? t('tut2BodyMobile') : t('tut' + step + 'Body');
+    coachNarrow = K.ui.narrow();
+    var body = step < 3 && coachNarrow ? t('tut' + step + 'BodyMobile') : t('tut' + step + 'Body');
     el.innerHTML = '<span class="coach-step">' + step + ' / 3</span>' +
       '<span class="coach-title">' + esc(t('tut' + step + 'Title')) + '</span>' +
       '<span class="coach-body">' + esc(body) + '</span>' +
@@ -85,7 +87,34 @@
       if (f) f.classList.add('coach-target');
       if (K.ui.narrow()) document.querySelector('.tabs [data-tab="shop"]').classList.add('coach-target');
     }
+    placeCoach();
   };
+
+  // PC: 説明を さわる 場所（.coach-target）の すぐ となりに 出して、矢じるしで さす。さす ものが ない 3 は 下の まん中。
+  // 前は 1 も 2 も 下の まん中だったので、まん中の「つくえ」の らんを こするのだと 思われた（2026-12-22 はじめての人の 感想）
+  var COACH_GAP = 26, COACH_W = 380;
+  function placeCoach() {
+    var el = $('coach'), st = el.style;
+    var target = K.ui.narrow() ? null : document.querySelector('.coach-target');
+    if (el.hidden) return;
+    if (!target) {
+      if (el.hasAttribute('data-side')) { el.removeAttribute('data-side'); st.left = st.top = st.width = ''; }
+      return;
+    }
+    var box = $('screen-game').getBoundingClientRect(), r = target.getBoundingClientRect();
+    var right = r.left + r.width / 2 < box.left + box.width / 2; // 左の ものは 右から、右の ものは 左から さす
+    // となりの らん（みせ・カス）に かぶらない はば
+    var room = right ? $('pane-shop').getBoundingClientRect().left - 16 - (r.right + COACH_GAP)
+      : r.left - COACH_GAP - ($('pane-kasu').getBoundingClientRect().right + 16);
+    var w = Math.round(Math.max(240, Math.min(COACH_W, room)));
+    st.width = w + 'px';
+    var h = el.offsetHeight, mid = r.top + r.height / 2 - box.top;
+    var top = Math.max(84, Math.min(mid - h / 2, box.height - h - 12)); // 上の バー（72px）と 画面の 下に かくれない
+    st.left = Math.round((right ? r.right + COACH_GAP : r.left - COACH_GAP - w) - box.left) + 'px';
+    st.top = Math.round(top) + 'px';
+    st.setProperty('--arrow', Math.round(Math.max(24, Math.min(mid - top, h - 24))) + 'px');
+    el.setAttribute('data-side', right ? 'right' : 'left');
+  }
 
   // 状態を見て すすめる
   SC.coachTick = function () {
@@ -97,6 +126,8 @@
       var f = document.querySelector('.bld[data-b="finger"]');
       if (f) f.classList.add('coach-target');
     }
+    if (coachNarrow !== K.ui.narrow()) SC.coach(); // iPad を 回した とき など。「左の 紙」は PC の 形だけ
+    else placeCoach();                             // 文字の 読みこみや まどの 大きさで 場所が かわっても ついていく
   };
 
   // ---------- メニュー（スマホのタブ） ----------
@@ -298,7 +329,7 @@
       b.onclick = function () { if (K.evo.setDesk(b.getAttribute('data-desk'))) { K.ui.renderKasu(); SC.refresh(); } };
     });
     card.querySelectorAll('[data-trade]').forEach(function (b) {
-      b.onclick = function () { if (K.evo.trade(b.getAttribute('data-trade'))) { SC.close(); K.ui.renderKasu(); } };
+      b.onclick = function () { if (K.evo.trade(b.getAttribute('data-trade'))) SC.close(); }; // 紙の カスは 演出で 見せる ときに かわる（js/main.js frame）
     });
   };
 
@@ -961,11 +992,14 @@
   };
 
   // ---------- しんかの演出 ----------
-  var evoOpen = false;
+  var evoOpen = false, evoHiding = false;
   SC.evoOpen = function () { return evoOpen; };
+  // ためて いて、まだ カスを 見せて いない。この あいだは 下の 画面を 書きかえない（先に 答えが 見えて しまうので。js/main.js frame）
+  SC.evoHiding = function () { return evoHiding; };
   // あたらしい カスの 演出（まるめて NEW が でた とき）。ひかる シルエットが いれかわりながら はやくなり → まっしろに フラッシュ → あたらしい カス
   // だんかいが あがるほど 紙ふぶきと 光が ふえる。まぜた ときは みじかい うずまき
-  SC.showEvolution = function (ev) {
+  // ためて いる とちゅうで タップすると フラッシュまで 早送り。onReveal は カスを 見せた とき
+  SC.showEvolution = function (ev, onReveal) {
     evoOpen = true;
     var from = K.evo.info(ev.from), to = K.evo.info(ev.to);
     var isMix = ev.type === 'mix';
@@ -1024,6 +1058,7 @@
         '<p class="evo-result">' + t(isMix ? 'mixResult' : isRoll ? 'rollResult' : 'evoResult', { name: esc(K.L(to.name)) }) + '</p>' +
         '<p class="evo-line">' + esc(line) + '</p>' +
         (ev.isNew ? '<span class="evo-new">' + esc(t('zukanNew', { n: K.evo.foundCount(), t: K.evo.TOTAL })) + '</span>' : '') +
+        swapNote(isRoll) +
         '<span class="evo-tap">' + esc(t('tapToClose')) + '</span>' +
       '</div><div class="evo-flash"></div>';
     el.hidden = false;
@@ -1033,27 +1068,51 @@
     el.style.setProperty('--cy', Math.round(box.top + box.height / 2) + 'px');
     if (!reduce) K.sound.play(isMix ? 'mixing' : 'charge');
     var revealAt = reduce ? 0 : (isMix ? 1100 : 3600); // css の --reveal と そろえる
-    var timers = [setTimeout(function () { K.sound.play(isMix ? 'rollNew' : 'evolve'); }, revealAt)];
+    var timers = [];
+    var later = function (fn, ms) { timers.push(setTimeout(fn, ms)); };
+    var shown = false, canClose = false;
+    evoHiding = !reduce;
+    // カスを 見せる。下の 画面（紙の カス・けっか・さいきんの れつ）も ここで はじめて かわる
+    var reveal = function () {
+      shown = true;
+      evoHiding = false;
+      later(function () { canClose = true; }, reduce ? 800 : 1000); // 連打で 見ないまま とじて しまわないように 少しだけ まつ
+      later(close, 8000);                                           // タップしなくても とじる
+      K.sound.play(isMix ? 'rollNew' : 'evolve');
+      if (onReveal) onReveal();
+    };
+    var close = function () {
+      timers.forEach(clearTimeout);
+      el.hidden = true; el.innerHTML = ''; el.onclick = null; evoOpen = false;
+      K.ui.say(K.news.monologue(isMix ? 'mix' : 'evolve'));
+    };
+    // 早送り: ぜんぶの うごきを フラッシュの はじまり（見せる 0.12びょう 前）まで すすめる。
+    // 時間は うごきの 時計で はかる（おもい PC では うごきの はじまりが おくれる）
+    var FLASH = 120;
+    var skip = function () {
+      var clock = el.getAnimations && el.querySelector('.evo-reveal').getAnimations()[0];
+      var at = clock ? clock.currentTime : 0, jump = revealAt - FLASH - at;
+      if (at < 500 || jump <= 0) return; // ひらいた しゅんかんの クリック（紙を こすって いた つづき）では とばさない
+      timers.forEach(clearTimeout); timers = [];
+      later(reveal, FLASH);
+      K.sound.stop('charge');
+      el.getAnimations({ subtree: true }).forEach(function (a) { if (a.currentTime != null) a.currentTime += jump; });
+    };
+    el.onclick = function () { if (!shown) skip(); else if (canClose) close(); };
+    if (reduce) reveal(); else later(reveal, revealAt);
     if (cycle && !reduce) {
       var sils = el.querySelectorAll('.evo-morph.cycle > span');
       cycle.forEach(function (c, i) {
         if (!i) return;
-        timers.push(setTimeout(function () { sils[i - 1].classList.remove('on'); sils[i].classList.add('on'); }, c.at));
+        later(function () { sils[i - 1].classList.remove('on'); sils[i].classList.add('on'); }, c.at);
       });
     }
-    // スキップ不可。そのあと タップで とじる（自動でも とじる）
-    var canClose = false;
-    var minTime = reduce ? 800 : (isMix ? 2000 : 5600);
-    timers.push(setTimeout(function () { canClose = true; }, minTime));
-    var close = function () {
-      if (!canClose) return;
-      timers.forEach(clearTimeout);
-      el.hidden = true; el.innerHTML = ''; evoOpen = false;
-      K.ui.say(K.news.monologue(isMix ? 'mix' : 'evolve'));
-    };
-    el.onclick = close;
-    timers.push(setTimeout(function () { canClose = true; close(); }, minTime + 6000));
   };
+  // はじめの 3びきまで: 前の カスは きえた のでも 変身した のでも なくて、交代した。名前は 引きつぐ
+  function swapNote(isRoll) {
+    if (!isRoll || K.evo.foundCount() > 4) return '';
+    return '<p class="evo-swap">' + esc(t('swapNote')) + (S().name ? '<br>' + esc(t('swapName', { name: S().name })) : '') + '</p>';
+  }
 
   K.screens = SC;
 })(window.K = window.K || {});
