@@ -79,11 +79,16 @@
   };
 
   G.sell = function (id, amount) {
-    amount = Math.min(amount, S().buildings[id]);
+    var s = S();
+    amount = Math.min(amount, s.buildings[id]);
     if (amount <= 0) return false;
-    S().crumbs += G.sellValue(id, amount);
-    S().buildings[id] -= amount;
-    S().stats.sold += amount;
+    s.crumbs += G.sellValue(id, amount);
+    // ただで もらった どうぐ（かけらの おみせの「アリさんの引っこし」「指の引っこし」）を 売ると、もっている つぶが この周に あつめた つぶより 多くなって
+    // ズル（js/guard.js の bank）に されていた（2026-12-22）。クッキークリッカーと 同じく、そのときは 売った つぶも あつめた ことに する
+    if (s.crumbs > s.totalCrumbs) s.totalCrumbs = s.crumbs;
+    if (s.totalCrumbs > s.allTimeCrumbs) s.allTimeCrumbs = s.totalCrumbs;
+    s.buildings[id] -= amount;
+    s.stats.sold += amount;
     return true;
   };
 
@@ -272,20 +277,16 @@
     return out;
   };
 
-  // 店で見せる どうぐ（持っているもの＋つぎの1つ）。その先の2つは かげ（シルエット）だけ見せる（クッキークリッカーと同じ「つぎは何？」）
+  // 店で見せる どうぐ（持っている いちばん上の どうぐ＋つぎの1つ まで ぜんぶ）。その先の2つは かげ（シルエット）だけ見せる（クッキークリッカーと同じ「つぎは何？」）
+  // 2026-12-22 前は「ひとつ前を 持っていれば 見せる」を 上から じゅんに 見ていたので、となりあう 2つの どうぐを どちらも 売りきると
+  // その上の どうぐは 持っていても 店から きえて、買いたすことも 売ることも できなかった（ちょうせん「どうぐは3種類」で 先に すすめなくなった）
   G.LOCKED_AHEAD = 2;
   G.visibleBuildings = function () {
     var list = K.data.buildings;
-    var out = [], locked = 0;
-    for (var i = 0; i < list.length; i++) {
-      var b = list[i];
-      var revealed = locked === 0 && (i === 0 || S().buildings[b.id] > 0 || S().buildings[list[i - 1].id] > 0);
-      if (revealed) out.push({ b: b, locked: false });
-      else {
-        out.push({ b: b, locked: true });
-        if (++locked >= G.LOCKED_AHEAD) break;
-      }
-    }
+    var last = 0; // 名前を 見せる いちばん上（持っている いちばん上の つぎ。なにも なければ 指）
+    for (var i = 0; i < list.length; i++) if (S().buildings[list[i].id] > 0) last = i + 1;
+    var out = [];
+    for (var j = 0; j < list.length && j <= last + G.LOCKED_AHEAD; j++) out.push({ b: list[j], locked: j > last });
     return out;
   };
 
