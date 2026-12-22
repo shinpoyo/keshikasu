@@ -133,8 +133,9 @@
     desc: { ja: 'ひと休みした。', en: 'Took a break.' }, quote: { ja: 'えらい。', en: 'Good job.' } });
 
   // --- v2 で ふえた じっせき ---
-  // ずかん: STAGE ごとに 全部（色 7しゅ＋その STAGE の かたちカス）
-  [1, 2, 3, 4, 5, 6, 7].forEach(function (n) {
+  // ずかん: STAGE ごとに 全部（色 7しゅ＋その STAGE の かたちカス）。STAGE が ふえても 自動で ふえる（STAGE 8 で 足りなかった）
+  K.data.stages.forEach(function (st) {
+    var n = st.n;
     add({ id: 'dex' + n, cat: 'evolve', type: 'dexStage', n: n, name: { ja: 'STAGE ' + n + ' コンプリート', en: 'STAGE ' + n + ' Complete' },
       desc: { ja: 'STAGE ' + n + ' のカスを全部見つけた。', en: 'Found every STAGE ' + n + ' crumb.' },
       quote: { ja: 'みんなそろうと、つくえがせまい。', en: 'With everyone here, the desk feels small.' } });

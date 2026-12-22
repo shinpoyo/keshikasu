@@ -10,6 +10,10 @@
   var IDLE_AFTER = 20;         // びょう。これより 何もしないと ひとりごと
   var REST_AFTER = 30 * 60;    // びょう。ひとやすみ
   var SAVE_EVERY = 30;         // びょう
+  // びょう。タイマーが これより 長く 止まっていたら オフライン扱い。
+  // 裏の タブは タイマーが 1ぷんに 1回に なる ことが あるので、それより ずっと 長く する（60 だと 全額と オフライン率を 行き来した）
+  var OFFLINE_AFTER = 5 * 60;
+  var BREAK_AFTER = 5 * 60;    // びょう。これより 長く はなれて いたら 休けいした ことに する（ひとやすみの 30ぷんを 数えなおす）
   var running = false;
   var lastTick = Date.now();
   var saveAcc = 0, achAcc = 0, idleSayAt = 0, idleStart = Date.now();
@@ -22,6 +26,12 @@
     idleSayAt = 0;
   }
 
+  // ひとやすみの 30ぷんを はじめから 数えなおす（長く はなれて いた とき）
+  function restartSession() {
+    K.rt.sessionStart = now();
+    K.rt.restShown = false;
+  }
+
   // ---------- ロジック ----------
   function tick() {
     var n = now();
@@ -30,10 +40,11 @@
     if (dt <= 0) return;
     if (K.ads && K.ads.playing) { S().lastTick = n; return; } // 広告の 間は 止める（その間の ぶんは もらわない）
     // 長く止まっていたら（タブが眠っていた等）オフライン扱い
-    if (dt > 60) {
+    if (dt > OFFLINE_AFTER) {
       S().lastTick = n - dt * 1000;
       offlineCheck(true);
       S().lastTick = n;
+      if (dt > BREAK_AFTER) restartSession();
       return;
     }
     var s = S();
@@ -71,10 +82,11 @@
       K.sound.play('achievement');
     }
     while (K.evo.unlocked.length) {
-      var tier = K.evo.unlocked.shift();
-      K.ui.toast('<b>' + esc(t('tierUnlocked', { n: tier })) + '</b> ' + esc(t('ticketGift', { n: K.evo.TIER_TICKETS })));
-      var sc = K.sceneFor(tier);
-      if (sc.from === tier && tier > 1) K.ui.toast(esc(t('sceneChanged', { s: K.L(sc.name) })));
+      // いくつも 上がった ときは 1回に まとめる（紙は 上がった ぶん ぜんぶ、ぶたいは いまの もの）
+      var up = K.evo.unlocked.shift();
+      K.ui.toast('<b>' + esc(t('tierUnlocked', { n: up.to })) + '</b> ' + esc(t('ticketGift', { n: K.evo.TIER_TICKETS * (up.to - up.from) })));
+      var sc = K.sceneFor(up.to);
+      if (sc.from > up.from) K.ui.toast(esc(t('sceneChanged', { s: K.L(sc.name) })));
       K.sound.play('tier');
     }
     // STAGE が あがって あたらしい 色の カスが 出るように なったら しらせる
@@ -98,8 +110,8 @@
       if (got.length) K.ui.renderDesk(true);
     }
 
-    // ひとやすみ（30ぷん つづけて あそんだ）
-    if (!K.rt.restShown && (n - K.rt.sessionStart) / 1000 > REST_AFTER && !K.screens.isOpen() && !K.screens.evoOpen()) {
+    // ひとやすみ（30ぷん つづけて あそんだ）。裏に して いる 間は 数えない（もどった ときに ずらす: bindGlobal）
+    if (!K.rt.restShown && !document.hidden && (n - K.rt.sessionStart) / 1000 > REST_AFTER && !K.screens.isOpen() && !K.screens.evoOpen()) {
       K.rt.restShown = true;
       K.screens.open('rest');
     }
@@ -191,7 +203,7 @@
   var sandAcc = 0, sandN = 0;
   function sandTick(dt) {
     if (!K.game.buffActive('sand')) { sandAcc = 0; return; }
-    sandAcc += dt * SAND_RATE;
+    sandAcc += Math.min(dt, 1) * SAND_RATE; // 裏の タブで 間が あいても 1回に 1びょうぶんまで（何千回も まとめて こすらない）
     while (sandAcc >= 1) {
       sandAcc -= 1;
       var p = K.game.clickPower();
@@ -214,7 +226,7 @@
   var press = null, dendoAcc = 0;
   function dendoTick(dt) {
     if (!press || !K.game.buffActive('dendo')) { dendoAcc = 0; return; }
-    dendoAcc += dt * 10;
+    dendoAcc += Math.min(dt, 1) * 10;
     while (dendoAcc >= 1) { dendoAcc -= 1; lastRubAt = 0; rub(press.x, press.y); }
   }
 
@@ -392,7 +404,7 @@
       K.sound.play(r.isNew ? 'rollNew' : 'rollDup');
       K.ui.renderKasu();
       K.ui.renderGacha(true);
-    }, S().settings.reduceMotion ? 0 : 800);
+    }, K.ui.calm() ? 0 : 800);
   }
 
   function bindGlobal() {
@@ -433,14 +445,30 @@
     });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && K.screens.isOpen()) K.screens.close();
+      if (e.key === 'Tab' && K.screens.isOpen()) K.screens.trapTab(e);
     });
     window.addEventListener('pagehide', function () { K.store.save(); });
+    var hiddenAt = document.hidden ? now() : 0;
     document.addEventListener('visibilitychange', function () {
-      if (document.hidden) K.store.save();
+      if (document.hidden) { K.store.save(); hiddenAt = now(); }
+      else if (hiddenAt) {
+        // 裏に して いた 時間は ひとやすみの 30ぷんに 数えない。長かったら 休けいした ことに する
+        var away = now() - hiddenAt;
+        hiddenAt = 0;
+        if (away / 1000 > BREAK_AFTER) restartSession(); else K.rt.sessionStart += away;
+      }
       if (!$('screen-game').hidden) { if (document.hidden) K.ads.gameplayStop(); else K.ads.gameplayStart(); }
     });
     window.addEventListener('resize', function () { K.ui.placeForWidth(); K.ui.renderShop(true); });
     watchUpdate();
+  }
+
+  // セーブに 入らない こうかが ついているか（ゲストけしゴム・ほめる）。読みなおすと 消えて しまう
+  function effectsOn() {
+    var r = K.rt, n = now();
+    if (n < (r.praiseUntil || 0)) return true;
+    if (r.kadoLeft > 0 || (r.rocket && r.rocket.left > 0) || (r.jumbo && r.jumbo.left > 0)) return true;
+    return Object.keys(r.buffs || {}).some(function (id) { return n < r.buffs[id].until; });
   }
 
   // ---------- 新しい版に 自動で 切りかえる ----------
@@ -459,6 +487,8 @@
       fetch(location.pathname + '?u=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (html) {
         var m = html.match(/style\.css\?v=([\d.]+)/);
         if (!m || m[1] === mine) return;
+        // ゲストけしゴムの こうかなどは セーブに 入らないので、ついている 間は 読みなおさない（つぎに もどった ときに また 見る）
+        if (effectsOn()) { lastCheck = 0; return; }
         try { if (sessionStorage.getItem('keshikasu.reloadedFor') === m[1]) return; sessionStorage.setItem('keshikasu.reloadedFor', m[1]); } catch (e) { /* なし */ }
         if (K.state) K.store.save();
         location.reload();
@@ -526,17 +556,21 @@
     }
   };
 
-  M.loadState = function (data) {
+  // セーブを 入れかえる（書き出した 文字や とっておいた セーブから）。ことばが かわる ことが あるので、
+  // その ことばを 読みこんでから 描きなおす。done は 描きなおした あと
+  M.loadState = function (data, done) {
     K.state = data;
     K.store.save();
-    M.applySettings();
-    K.ui.renderAll();
+    K.loadLang(K.lang(), function () {
+      K.ui.applyStatic();
+      M.applySettings();
+      if (done) done();
+    });
   };
 
   M.hardReset = function () {
     K.store.reset();
     K.state = K.store.fresh();
-    try { localStorage.setItem('keshikasu.reset', '1'); } catch (e) { /* なし */ }
     location.reload();
   };
 

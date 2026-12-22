@@ -19,6 +19,10 @@
   U.selUpgrade = null;
 
   U.narrow = function () { return window.matchMedia('(max-width: 900px)').matches; };
+  // うごきを へらすか。ゲームの 設定 または OS の「視差効果を減らす」（css/style.css と おなじ）
+  U.calm = function () {
+    return !!S().settings.reduceMotion || !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  };
 
   // スマホでは キラキラタイムと セリフを つくえの 中に のせて、1画面に おさめる（PC は もとの 場所）
   U.placeForWidth = function () {
@@ -258,36 +262,60 @@
   };
 
   // --- つくえ ---
+  // かわった 行だけ なおす（2026-12-22）。前は 買うたびに ぜんぶ（どうぐ 24しゅ × 40こ、<svg> 960こ）を 作りなおしていた
+  var DESK_SHOW = 40; // 1行に 絵を 出す かず。こえた ぶんは「+12」
   var deskSig = '';
-  var prevCounts = {};
+  var deskRows = {}; // どうぐ id: { el, units, name, cps, count }
+  function deskRow(b) {
+    var el = document.createElement('div');
+    el.className = 'desk-row';
+    el.setAttribute('data-b', b.id);
+    el.innerHTML = '<div class="desk-row-name"><b></b><span></span></div><div class="desk-units"></div><span class="desk-count"></span>';
+    return { el: el, name: el.querySelector('b'), cps: el.querySelector('.desk-row-name span'), units: el.querySelector('.desk-units'), count: el.querySelector('.desk-count') };
+  }
+  function setText(el, s) { if (el.textContent !== s) el.textContent = s; }
+  // 絵の かずを n に あわせる。ふえた ぶんだけ 足して（落ちてくる うごき）、へった ぶんは うしろから けす
+  function deskUnits(row, b, n) {
+    var box = row.units, show = Math.min(n, DESK_SHOW);
+    var units = box.getElementsByClassName('u');
+    var more = box.querySelector('.desk-more');
+    box.querySelectorAll('.u-new').forEach(function (u) { u.classList.remove('u-new'); }); // 前に 足した ものは もう うごかさない
+    while (units.length > show) box.removeChild(units[units.length - 1]);
+    if (units.length < show) {
+      var size = b.id === 'roller' || b.id === 'paralleldesk' ? [46, 38] : b.id === 'ant' ? [34, 22] : b.id === 'finger' ? [22, 30] : [34, 34];
+      var art = K.art.building(b.id, size[0], size[1]), html = '';
+      for (var i = units.length; i < show; i++) html += '<span class="u u-new">' + art + '</span>';
+      if (more) more.insertAdjacentHTML('beforebegin', html); else box.insertAdjacentHTML('beforeend', html);
+    }
+    if (n > show) {
+      if (!more) { more = document.createElement('span'); more.className = 'desk-more'; box.appendChild(more); }
+      setText(more, '+' + K.fmt(n - show));
+    } else if (more) more.remove();
+  }
   U.renderDesk = function (force) {
     var s = S();
     var sig = K.lang() + '|' + K.data.buildings.map(function (b) { return s.buildings[b.id]; }).join(',') + '|' + Object.keys(s.upgrades).length + '|' + s.shards + '|' + K.game.achievementCount();
     if (sig === deskSig && !force) return;
     deskSig = sig;
-    var html = '';
-    var any = false;
+    var box = $('desk-rows');
+    var empty = box.querySelector('.desk-empty');
+    if (!empty) { empty = document.createElement('div'); empty.className = 'desk-empty'; box.appendChild(empty); }
+    var any = false, last = null;
     K.data.buildings.forEach(function (b) {
-      var n = s.buildings[b.id];
-      if (!n) return;
+      var n = s.buildings[b.id], row = deskRows[b.id];
+      if (!n) { if (row) { row.el.remove(); delete deskRows[b.id]; } return; }
       any = true;
-      var show = Math.min(n, 40);
-      var prev = Math.min(prevCounts[b.id] || 0, 40);
-      var units = '';
-      var size = b.id === 'roller' || b.id === 'paralleldesk' ? [46, 38] : b.id === 'ant' ? [34, 22] : b.id === 'finger' ? [22, 30] : [34, 34];
-      for (var i = 0; i < show; i++) {
-        units += '<span class="u' + (i >= prev ? ' u-new' : '') + '">' + K.art.building(b.id, size[0], size[1]) + '</span>';
+      if (!row) {
+        row = deskRows[b.id] = deskRow(b);
+        box.insertBefore(row.el, last ? last.nextSibling : box.firstChild); // どうぐの じゅんばんに ならべる
       }
-      if (n > show) units += '<span class="desk-more">+' + K.fmt(n - show) + '</span>';
-      html += '<div class="desk-row" data-b="' + b.id + '">' +
-        '<div class="desk-row-name"><b>' + esc(K.L(b.name)) + '</b><span>+' + K.fmtPerSec(K.game.buildingCps(b.id)) + '</span></div>' +
-        '<div class="desk-units">' + units + '</div>' +
-        '<span class="desk-count">x' + n + '</span></div>';
-      prevCounts[b.id] = n;
+      setText(row.name, K.L(b.name));
+      setText(row.cps, '+' + K.fmtPerSec(K.game.buildingCps(b.id)));
+      deskUnits(row, b, n);
+      setText(row.count, 'x' + n);
+      last = row.el;
     });
-    K.data.buildings.forEach(function (b) { if (!s.buildings[b.id]) prevCounts[b.id] = 0; });
-    html += '<div class="desk-empty">' + esc(any ? t('deskWaiting') : t('deskEmpty')) + '</div>';
-    $('desk-rows').innerHTML = html;
+    setText(empty, any ? t('deskWaiting') : t('deskEmpty'));
   };
 
   // --- みせ ---
@@ -694,7 +722,7 @@
 
   // こすった 消しゴムの はしから カスが でて、つくえの カスに あつまる
   U.rubFx = function (combo) {
-    if (S().settings.reduceMotion) return;
+    if (U.calm()) return;
     var fx = $('kasu-fx');
     var base = $('kasu-stage').getBoundingClientRect();
     var er = $('eraser').getBoundingClientRect();
