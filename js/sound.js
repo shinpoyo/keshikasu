@@ -308,6 +308,8 @@
     if (document.hidden) ctx.suspend(); else ctx.resume();
   });
 
+  // とちゅうで 止められる 音（演出を とばした ときの ためる音）は、その音だけの つまみを 通して 鳴らす
+  var CAN_STOP = { charge: true }, live = {};
   K.sound = {
     play: function (id, p) {
       if (!K.state || !K.state.settings.sound) return;
@@ -315,7 +317,16 @@
       var fn = V[id];
       var c = ac();
       if (!fn || !c) return;
-      try { fn(E(c, bus, c.currentTime, false), p || {}); } catch (err) { /* 音が出せなくても遊べる */ }
+      try {
+        var e = E(c, bus, c.currentTime, false);
+        if (CAN_STOP[id]) { live[id] = e.out = c.createGain(); e.out.connect(bus.sfx); }
+        fn(e, p || {});
+      } catch (err) { /* 音が出せなくても遊べる */ }
+    },
+    stop: function (id) {
+      if (!live[id]) return;
+      try { live[id].gain.setTargetAtTime(0, ctx.currentTime, 0.03); } catch (err) { /* なし */ }
+      delete live[id];
     },
     // さいしょの タップで よぶ（ブラウザは タップの あとでないと 音を 出せない）
     unlock: function () {

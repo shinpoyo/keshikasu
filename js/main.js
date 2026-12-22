@@ -96,7 +96,7 @@
     }
 
     achAcc += dt;
-    if (achAcc >= 1) {
+    if (achAcc >= 1 && !K.screens.evoOpen()) { // 演出の あいだは まつ（「変な形」などの おしらせで 先に 答えが 分かって しまう）
       achAcc = 0;
       K.guard.check();
       var got = K.achieve.check();
@@ -127,6 +127,8 @@
     requestAnimationFrame(frame);
     if (ts - lastRender < 66) return; // 15fps で十分
     lastRender = ts;
+    openReveal(); // ずかんの こうかん（まるめた ときは roll が すぐ ひらく）
+    if (K.screens.evoHiding()) return; // 演出で 見せるまで 下の 画面は そのまま（新しい カスが 先に 見えて しまうので）
     K.ui.renderCounts();
     K.ui.renderKasu();
     K.ui.renderShop();
@@ -137,10 +139,16 @@
     K.ui.renderIncident();
     K.ui.renderBuff();
     K.screens.coachTick();
-    if (K.evo.queue.length && !K.screens.evoOpen()) {
-      K.screens.showEvolution(K.evo.queue.shift());
-      K.ui.renderShop(true);
-    }
+  }
+
+  // まって いる 演出を 1つ ひらく。前の 演出が まだ ひらいて いたら、とじた あとに frame が ひらく
+  function openReveal() {
+    if (!K.evo.queue.length || K.screens.evoOpen()) return;
+    var ev = K.evo.queue.shift();
+    K.screens.showEvolution(ev, function () {
+      if (ev.onShow) ev.onShow();
+      K.ui.renderShop(true); // ずかんが ふえて /s が かわった
+    });
   }
 
   // ---------- 入力 ----------
@@ -400,10 +408,14 @@
       m.classList.remove('turning');
       var r = K.evo.roll();
       if (!r) return;
-      K.ui.showRollResult(r);
-      K.sound.play(r.isNew ? 'rollNew' : 'rollDup');
-      K.ui.renderKasu();
-      K.ui.renderGacha(true);
+      var show = function () { K.ui.showRollResult(r); K.ui.renderKasu(); K.ui.renderGacha(true); };
+      if (r.isNew) { // けっかは 演出で カスを 見せた ときに 出す
+        K.evo.queue[K.evo.queue.length - 1].onShow = show;
+        openReveal();
+        return;
+      }
+      show();
+      K.sound.play('rollDup');
     }, K.ui.calm() ? 0 : 800);
   }
 

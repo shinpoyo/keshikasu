@@ -145,8 +145,10 @@
     var info = K.evo.info(r.id);
     el.hidden = false;
     el.className = 'gacha-result ' + (r.isNew ? 'new' : 'dup');
+    // 交代した ことは はばが ある とき（PC）だけ 書く。せまいと 何行にも なって 下を おして しまう（演出の 画面にも 書いて ある）
+    var newNote = el.clientWidth >= 220 ? 'swapNote' : 'rolled';
     el.innerHTML = '<span class="gr-pic">' + K.art.kasuPic(info) + '</span><span class="gr-text"><b>' + esc(K.L(info.name)) + '</b><small>' +
-      esc(r.isNew ? t('rolled') : t('gDupNote', { n: S().stamps, m: K.evo.STAMPS })) + '</small></span>';
+      esc(r.isNew ? t(newNote) : t('gDupNote', { n: S().stamps, m: K.evo.STAMPS })) + '</small></span>';
     el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
   };
 
@@ -249,7 +251,9 @@
     $('praise-label').textContent = happy > 0 ? t('praiseHappy', { s: happy }) : wait > 0 ? t('praiseWait', { s: wait }) : t('praise');
     $('praise-btn').title = t('praiseHelp');
     renderAdBtn();
-    $('blow-btn').title = t('blowHelp', { v: K.fmt(K.game.blowGain(), { decimals: 1 }) });
+    var blowV = { v: K.fmt(K.game.blowGain(), { decimals: 1 }) };
+    $('blow-btn').title = t('blowHelp', blowV);
+    setText($('blow-sub'), t('blowSub', blowV)); // PC では ボタンにも 書く
     // てんせいボタン
     var pend = K.ascend.pending();
     $('rebirth-btn').classList.toggle('ready', pend > 0);
