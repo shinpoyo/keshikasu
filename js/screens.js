@@ -6,7 +6,7 @@
   var S = function () { return K.state; };
   var t = function (k, v) { return K.t(k, v); };
   var esc = function (s) { return K.ui.esc(s); };
-  var VERSION = '0.61'; // index.html の ?v= と そろえる（ブラウザの キャッシュで 古い js が のこらないように）
+  var VERSION = '0.62'; // index.html の ?v= と そろえる（ブラウザの キャッシュで 古い js が のこらないように）
 
   function show(id) {
     ['screen-title', 'screen-naming', 'screen-game'].forEach(function (s) { $(s).hidden = s !== id; });
@@ -129,8 +129,9 @@
 
   // ---------- メニュー（スマホのタブ） ----------
   // 作者のサイトで遊んでいるときだけ、ほかのゲームへのリンクを出す（CrazyGames など、よそで公開している版には出さない）
+  function onAuthorSite() { return /(^|\.)shinpoyo\.(com|github\.io)$/.test(location.hostname); }
   function moreGamesLink() {
-    if (!/(^|\.)shinpoyo\.(com|github\.io)$/.test(location.hostname)) return '';
+    if (!onAuthorSite()) return '';
     return '<a class="menu-link" href="https://shinpoyo.com/works/" target="_blank" rel="noopener">' + esc(t('moreGames')) + '</a>';
   }
 
@@ -720,9 +721,11 @@
       '<button type="button" class="btn btn-danger" id="reset-btn">' + esc(t('resetBtn')) + '</button>' +
       parentsBox();
   };
+  // おうちのかたへ。作者のサイトでは メニューに 外への リンク（moreGamesLink）が あるので、その 文に する
+  // （2026-12-22 前は どこでも「外部リンクはありません」と 書いていた）
   function parentsBox() {
-    var ad = K.ads.on ? 'Ads' : '';
-    return '<div class="parents-box"><h3>' + esc(t('parentsTitle')) + '</h3><p>' + t('parentsBody' + ad) + '</p>' + (K.lang() === 'ja' || K.lang() === 'en' ? '<p>' + esc(t('parentsBodyEn' + ad)) + '</p>' : '') + '</div>';
+    var v = K.ads.on ? 'Ads' : onAuthorSite() ? 'Link' : '';
+    return '<div class="parents-box"><h3>' + esc(t('parentsTitle')) + '</h3><p>' + t('parentsBody' + v) + '</p>' + (K.lang() === 'ja' || K.lang() === 'en' ? '<p>' + esc(t('parentsBodyEn' + v)) + '</p>' : '') + '</div>';
   }
   AFTER.settings = function (card) {
     card.querySelector('.lang-select').onchange = function () { var l = this.value; K.loadLang(l, function () { S().settings.lang = l; K.ui.applyStatic(); K.main.applySettings(); SC.refresh(); }); };
@@ -748,7 +751,15 @@
 
   // セーブ
   RENDER.save = function () {
+    var broken = K.store.brokenText();
     return head(t('saveTitle')) +
+      // 読みこめなかった セーブを とってある とき（js/state.js load）
+      (broken ? '<div class="save-broken"><h3>' + esc(t('saveBrokenTitle')) + '</h3><p class="lead">' + esc(t('saveBrokenLead')) + '</p>' +
+        '<textarea class="savebox" id="save-broken" readonly aria-label="' + esc(t('saveBrokenTitle')) + '">' + esc(broken) + '</textarea>' +
+        '<button type="button" class="btn btn-blue" id="save-broken-copy">' + esc(t('copy')) + '</button>' +
+        '<p class="warn">' + esc(t('saveImportWarn')) + '</p>' +
+        '<button type="button" class="btn btn-pink" id="save-broken-load">' + esc(t('saveBrokenLoad')) + '</button>' +
+        '<button type="button" class="btn btn-ghost" id="save-broken-drop">' + esc(t('saveBrokenDrop')) + '</button></div>' : '') +
       '<h3>' + esc(t('exportBtn')) + '</h3><p class="lead">' + esc(t('saveExportLead')) + '</p>' +
       '<textarea class="savebox" id="save-out" readonly aria-label="' + esc(t('saveText')) + '">' + esc(K.store.exportText()) + '</textarea>' +
       '<button type="button" class="btn btn-blue" id="save-copy">' + esc(t('copy')) + '</button>' +
@@ -757,14 +768,33 @@
       '<p class="warn">' + esc(t('saveImportWarn')) + '</p>' +
       '<button type="button" class="btn btn-pink" id="save-load">' + esc(t('importBtn')) + '</button>';
   };
-  AFTER.save = function () {
-    $('save-copy').onclick = function () {
-      var ta = $('save-out');
+  function copyButton(btn, ta) {
+    btn.onclick = function () {
       ta.select();
-      var ok = function () { $('save-copy').textContent = t('copied'); };
+      var ok = function () { btn.textContent = t('copied'); };
       if (navigator.clipboard) navigator.clipboard.writeText(ta.value).then(ok, function () { try { document.execCommand('copy'); ok(); } catch (e) { /* 手で コピー */ } });
       else { try { document.execCommand('copy'); ok(); } catch (e) { /* 手で コピー */ } }
     };
+  }
+  AFTER.save = function () {
+    copyButton($('save-copy'), $('save-out'));
+    if ($('save-broken')) {
+      copyButton($('save-broken-copy'), $('save-broken'));
+      $('save-broken-load').onclick = function () {
+        var data = K.store.loadBroken();
+        if (!data) { K.ui.toast(esc(t('saveBrokenBad'))); return; }
+        K.main.loadState(data);
+        K.store.dropBroken();
+        SC.close();
+        K.ui.toast(esc(t('importOk')));
+      };
+      var drop = 0;
+      $('save-broken-drop').onclick = function () {
+        if (++drop === 1) { this.textContent = t('saveBrokenDropConfirm'); return; }
+        K.store.dropBroken();
+        SC.refresh();
+      };
+    }
     $('save-load').onclick = function () {
       var data = K.store.importText($('save-in').value);
       if (!data) { K.ui.toast(esc(t('importBad'))); return; }
