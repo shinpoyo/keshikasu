@@ -3,7 +3,7 @@
 import json, re, sys, pathlib
 D = pathlib.Path(__file__).parent
 src = json.loads((D / 'strings.json').read_text(encoding='utf8'))
-SKIP = {'parentsBodyEn', 'parentsBodyEnAds', 'gameNameSub'}
+SKIP = {'parentsBodyEn', 'parentsBodyEnAds', 'parentsBodyEnLink', 'gameNameSub'}
 ph = lambda s: sorted(re.findall(r'\{\w+\}', s))
 tags = lambda s: sorted(re.findall(r'<[^>]+>', s))
 for lang in sys.argv[1:]:

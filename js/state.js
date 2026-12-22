@@ -2,6 +2,7 @@
 (function (K) {
   'use strict';
   var KEY = 'keshikasu.save';
+  var BROKEN_KEY = 'keshikasu.save.broken'; // 読みこめなかった セーブの ひかえ（load）
   var VERSION = 1;
 
   function fresh() {
@@ -133,8 +134,31 @@
     // CrazyGames の セーブ機能を 使う前の セーブが あれば ひきつぐ
     if (!raw) { try { raw = localStorage.getItem(KEY); } catch (e) { raw = null; } }
     if (!raw) return null;
+    try { return checked(JSON.parse(raw)); } catch (e) { keepBroken(raw); return null; }
+  }
+
+  // 読みこめなかった セーブは すてずに とっておく（2026-12-22）。前は そのまま あたらしい ゲームを はじめて すぐ セーブし、
+  // もとの セーブを うわがきして いたので もどせなかった（セーブを 読みかえる ところに まちがいが 1つ あると、みんなの セーブが きえる 形だった）。
+  // もう とってある ときは そちらを のこす（読めない ことが つづいても、さいしょの 長く あそんだ セーブが のこるように）
+  var broke = false;
+  function keepBroken(raw) {
+    broke = true;
+    try { if (!localStorage.getItem(BROKEN_KEY)) localStorage.setItem(BROKEN_KEY, raw); } catch (e) { /* 保存できない環境 */ }
+  }
+  function brokenRaw() { try { return localStorage.getItem(BROKEN_KEY) || ''; } catch (e) { return ''; } }
+  // とっておいた セーブを 書き出しの 文字に（ほかの 端末や 新しい 版で 読みこめる 形）
+  function brokenText() {
+    var raw = brokenRaw();
+    if (!raw) return '';
+    try { return 'KESHIKASU1:' + btoa(unescape(encodeURIComponent(raw))); } catch (e) { return raw; }
+  }
+  // とっておいた セーブを もういちど 読む（なおした 版なら 読めることが ある）。読めなければ null
+  function loadBroken() {
+    var raw = brokenRaw();
+    if (!raw) return null;
     try { return checked(JSON.parse(raw)); } catch (e) { return null; }
   }
+  function dropBroken() { try { localStorage.removeItem(BROKEN_KEY); } catch (e) { /* 保存できない環境 */ } }
 
   // セーブの書き出し（テキスト）。クッキークリッカーと同じく base64 の文字
   function exportText() {
@@ -159,6 +183,7 @@
   function reset() {
     try { box().removeItem(KEY); } catch (e) { /* 保存できない環境 */ }
     try { localStorage.removeItem(KEY); } catch (e) { /* 保存できない環境 */ }
+    dropBroken(); // 「データを消す」は とっておいた セーブも 消す
   }
 
   // オフライン進行: 閉じていた間の /s × 割合（最大8時間）
@@ -180,6 +205,8 @@
   K.store = {
     fresh: fresh, save: save, load: load, reset: reset,
     exportText: exportText, importText: importText,
+    loadFailed: function () { return broke; }, // この 起動で セーブを 読みこめなかった
+    brokenText: brokenText, loadBroken: loadBroken, dropBroken: dropBroken,
     offlineGain: offlineGain, offlineRate: offlineRate, VERSION: VERSION
   };
 })(window.K = window.K || {});

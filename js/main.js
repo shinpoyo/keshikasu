@@ -557,6 +557,8 @@
     // タイトルを はさまず すぐ 遊ぶ（名前は チュートリアルの あと、または 名前を タップして）
     S().started = true;
     M.enterGame();
+    // セーブを 読みこめなかった ときは、とっておいた ことを セーブの 画面で しらせる（js/state.js load）
+    if (K.store.loadFailed()) K.screens.open('save');
     K.ads.loaded();
     // デバッグ用（コンソールから K.debug.give(1e9) など）。つかうと ズルの じっせきが つく
     K.debug = {

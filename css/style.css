@@ -705,6 +705,10 @@ textarea.savebox {
   background: var(--card); color: var(--ink); font-family: ui-monospace, Menlo, monospace; font-size: 12px; line-height: 1.5; resize: vertical; word-break: break-all;
 }
 .warn { font-family: var(--font-jp); font-size: 13px; color: var(--danger); font-weight: 700; }
+/* 読みこめなかった セーブ（js/state.js load） */
+.save-broken { padding: 14px 16px; border-radius: 16px; background: var(--card); border: 2px solid var(--danger); display: flex; flex-direction: column; gap: 10px; }
+.save-broken h3 { font-size: 15px; }
+.save-broken .warn { margin: 0; }
 
 /* ずかん */
 .zukan-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; align-content: start; }
