@@ -1,4 +1,4 @@
-// タイトル・なまえ・チュートリアル・ダイアログ・しんかの演出
+// なまえ・チュートリアル・ダイアログ・しんかの演出
 (function (K) {
   'use strict';
   var SC = {};
@@ -6,44 +6,16 @@
   var S = function () { return K.state; };
   var t = function (k, v) { return K.t(k, v); };
   var esc = function (s) { return K.ui.esc(s); };
-  var VERSION = '0.62'; // index.html の ?v= と そろえる（ブラウザの キャッシュで 古い js が のこらないように）
+  var VERSION = '0.63'; // index.html の ?v= と そろえる（ブラウザの キャッシュで 古い js が のこらないように）。せっていの いちばん下に 出す
 
   function show(id) {
-    ['screen-title', 'screen-naming', 'screen-game'].forEach(function (s) { $(s).hidden = s !== id; });
+    ['screen-naming', 'screen-game'].forEach(function (s) { $(s).hidden = s !== id; });
   }
   SC.show = show;
 
   function deskScene(src, cls) {
     return '<div class="title-desk ' + (cls || '') + '"><div class="kasu-paper"></div><img src="' + src + '" alt=""><span class="title-eraser">' + K.art.eraser() + '</span></div>';
   }
-
-  // ---------- タイトル ----------
-  SC.title = function (hasSave) {
-    var s = S();
-    var el = $('screen-title');
-    el.innerHTML =
-      '<div class="title-logo">' + K.art.svg('0 0 40 40', '<rect x="3" y="9" width="34" height="22" rx="6" fill="#F29CA3"/><rect x="15" y="9" width="22" height="22" fill="#3E6FB0"/><circle cx="8" cy="35" r="2" fill="#B8B4AC"/><circle cx="13" cy="36.5" r="1.3" fill="#B8B4AC"/>', 64, 64) +
-      '<span class="title-sub">' + (K.lang() === 'ja' ? 'ERASER CRUMB CLICKER' : 'けしカス') + '</span>' +
-      '<h1 class="title-name' + (t('gameName').length > 12 ? ' long' : '') + '">' + esc(t('gameName')) + '</h1>' +
-      '<p class="title-tag">' + esc(t('tagline')) + '</p></div>' +
-      deskScene(K.art.kasuSrc(hasSave ? s.stage : 1)) +
-      '<div class="title-buttons">' +
-      (hasSave ? '<button type="button" class="btn btn-pink btn-lg" id="t-continue">' + esc(t('continueWith', { n: K.fmt(s.crumbs) })) + '</button>' :
-        '<button type="button" class="btn btn-pink btn-lg" id="t-start">' + esc(t('start')) + '</button>') +
-      '</div>' +
-      '<div class="title-foot">' +
-      langSelect() +
-      '<button type="button" class="link-btn" id="t-parents">' + esc(t('parents')) + '</button>' +
-      '<span class="foot-note">' + esc(t(K.ads.on ? 'versionNoteAds' : 'versionNote', { v: VERSION })) + '</span></div>';
-    show('screen-title');
-    el.querySelector('.lang-select').onchange = function () { var l = this.value; K.loadLang(l, function () { S().settings.lang = l; K.store.save(); K.ui.applyStatic(); SC.title(hasSave); }); };
-    $('t-parents').onclick = function () { SC.open('parents'); };
-    var go = $('t-continue') || $('t-start');
-    go.onclick = function () {
-      K.sound.unlock();
-      if (!S().started) { S().started = true; SC.naming(); } else { K.main.enterGame(); }
-    };
-  };
 
   // ---------- なまえ ----------
   // mode: なし=はじめて（いまは つかわない）、true=消しゴムに もどった あと、'later'=あとから つける・かえる
@@ -169,13 +141,22 @@
       '<button type="button" class="icon-btn" data-close aria-label="' + esc(t('close')) + '">' + K.art.ui('close', 20) + '</button></div>';
   }
 
+  // ひらく 前に フォーカスが あった ところ（とじたら もどす）
+  var opener = null;
   SC.open = function (name) {
-    if ($('modal').hidden) K.sound.play('open');
+    if ($('modal').hidden) {
+      K.sound.play('open');
+      var a = document.activeElement;
+      opener = a && a !== document.body && !$('modal').contains(a) ? a : null;
+    }
     current = name;
     var card = $('modal-card');
     card.className = 'modal-card';
     var html = RENDER[name] ? RENDER[name](card) : '';
     card.innerHTML = html;
+    // 見出しを ダイアログの 名前に する（読みあげ）
+    var h = card.querySelector('h1') || card.querySelector('h2, h3');
+    if (h) { h.id = 'modal-title'; card.setAttribute('aria-labelledby', 'modal-title'); } else card.removeAttribute('aria-labelledby');
     $('modal').hidden = false;
     if (AFTER[name]) AFTER[name](card);
     card.scrollTop = 0;
@@ -189,10 +170,30 @@
     if (current === 'welcome' && SC.onWelcomeClose) { SC.onWelcomeClose(); SC.onWelcomeClose = null; }
     if (!$('modal').hidden) K.sound.play('close');
     current = null;
+    var card = $('modal-card'), a = document.activeElement;
+    var inside = card.contains(a) || !a || a === document.body;
     $('modal').hidden = true;
-    $('modal-card').innerHTML = '';
+    card.innerHTML = '';
+    // ひらいた ボタンに フォーカスを もどす（キーボードで つづけて あそべるように）。
+    // 文字を 入れる ところには もどさない（スマホで キーボードが 出て しまう）
+    var back = opener;
+    opener = null;
+    if (inside && back && document.contains(back) && !back.matches('input, textarea, select, [contenteditable]')) back.focus({ preventScroll: true });
   };
   SC.isOpen = function () { return !$('modal').hidden; };
+  // Tab で ダイアログの 外へ 出ない ように する（js/main.js の keydown から よぶ）
+  SC.trapTab = function (e) {
+    var card = $('modal-card');
+    var f = Array.prototype.filter.call(card.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'), function (el) {
+      return !el.disabled && el.getClientRects().length > 0;
+    });
+    var a = document.activeElement;
+    if (!f.length) { e.preventDefault(); card.focus({ preventScroll: true }); return; }
+    var first = f[0], last = f[f.length - 1];
+    if (!card.contains(a)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+    else if (e.shiftKey && (a === first || a === card)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); }
+  };
 
   var RENDER = {}, AFTER = {};
 
@@ -695,10 +696,10 @@
       SC.naming(true); // 新しい カスにも 名前を つける
     };
     el.onclick = done;
-    setTimeout(function () { if (el.parentNode) done(); }, S().settings.reduceMotion ? 1500 : 4200);
+    setTimeout(function () { if (el.parentNode) done(); }, K.ui.calm() ? 1500 : 4200);
   };
 
-  // ことばの えらびかた（タイトルと せってい）
+  // ことばの えらびかた（せってい）
   function langSelect() {
     return '<select class="lang-select" aria-label="Language">' + K.LANGS.map(function (l) {
       return '<option value="' + l.id + '"' + (l.id === K.lang() ? ' selected' : '') + '>' + esc(l.name) + '</option>';
@@ -719,7 +720,9 @@
       '<div class="set-row"><span>' + esc(t('setDark')) + '</span>' + sw('dark', st.dark) + '</div>' +
       '<div class="set-row"><span>' + K.art.ui('save', 20) + esc(t('setSave')) + '</span><div class="btn-row"><button type="button" class="btn" data-open="save">' + esc(t('exportBtn')) + ' / ' + esc(t('importBtn')) + '</button></div></div>' +
       '<button type="button" class="btn btn-danger" id="reset-btn">' + esc(t('resetBtn')) + '</button>' +
-      parentsBox();
+      parentsBox() +
+      // 版（どの 版で あそんで いるか きく ときに。前は タイトル画面に 出していた）
+      '<p class="foot-note center">v' + esc(VERSION) + '</p>';
   };
   // おうちのかたへ。作者のサイトでは メニューに 外への リンク（moreGamesLink）が あるので、その 文に する
   // （2026-12-22 前は どこでも「外部リンクはありません」と 書いていた）
@@ -783,10 +786,9 @@
       $('save-broken-load').onclick = function () {
         var data = K.store.loadBroken();
         if (!data) { K.ui.toast(esc(t('saveBrokenBad'))); return; }
-        K.main.loadState(data);
+        K.main.loadState(data, function () { K.ui.toast(esc(t('importOk'))); }); // ここで セーブも する
         K.store.dropBroken();
         SC.close();
-        K.ui.toast(esc(t('importOk')));
       };
       var drop = 0;
       $('save-broken-drop').onclick = function () {
@@ -798,9 +800,8 @@
     $('save-load').onclick = function () {
       var data = K.store.importText($('save-in').value);
       if (!data) { K.ui.toast(esc(t('importBad'))); return; }
-      K.main.loadState(data);
+      K.main.loadState(data, function () { K.ui.toast(esc(t('importOk'))); });
       SC.close();
-      K.ui.toast(esc(t('importOk')));
     };
   };
 
@@ -983,7 +984,7 @@
         tAt += d; d = Math.max(80, d * 0.82);
       }
     }
-    var reduce = !!S().settings.reduceMotion;
+    var reduce = K.ui.calm();
     var power = isMix ? 0 : Math.min(ev.stage || 7, 7); // だんかい（とくべつは 7 あつかい）
     var fx = '';
     if (!reduce) {

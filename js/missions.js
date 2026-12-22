@@ -24,12 +24,24 @@
   var BY = {};
   TRACKS.forEach(function (t, i) { t.index = i; BY[t.id] = t; });
 
-  function lvlOf(id) { return (S().missions.lvl[id]) || 0; }
+  // セーブの ミッションを ととのえる。いじった セーブで 形が ちがっても、描く ところと 毎秒の しらべが 止まらない ように
+  function st() {
+    var s = S();
+    var m = s.missions;
+    if (!m || typeof m !== 'object' || Array.isArray(m)) m = s.missions = {};
+    if (!Array.isArray(m.slots)) m.slots = [];
+    if (!m.lvl || typeof m.lvl !== 'object' || Array.isArray(m.lvl)) m.lvl = {};
+    m.done = Math.max(0, Math.floor(Number(m.done) || 0));
+    m.made = Math.max(0, Math.floor(Number(m.made) || 0));
+    return m;
+  }
+
+  function lvlOf(id) { return Math.max(0, Math.floor(Number(st().lvl[id]) || 0)); }
   function targetOf(tr) { return tr.ladder[lvlOf(tr.id)]; }
 
   // 新しく 置く 目標を えらぶ（まだ 置いて いない もの。もう クリアしている 目標は とばす）
   function pick(exclude) {
-    var m = S().missions, n = TRACKS.length;
+    var m = st(), n = TRACKS.length;
     for (var k = 0; k < n; k++) {
       var tr = TRACKS[(m.made + k) % n];
       if (exclude.indexOf(tr.id) >= 0) continue;
@@ -43,8 +55,9 @@
   }
 
   M.ensure = function () {
-    var m = S().missions;
-    m.slots = (m.slots || []).filter(function (x) { return x && BY[x.id]; });
+    var m = st();
+    // しらない 目標と、もう 上が ない 目標は すてる（あたらしく 置きなおす）
+    m.slots = m.slots.filter(function (x) { return x && BY[x.id] && targetOf(BY[x.id]) != null; });
     while (m.slots.length < SLOTS) {
       var p = pick(m.slots.map(function (x) { return x.id; }));
       if (!p) break;
@@ -55,7 +68,7 @@
   // いまの 目標 { id, target, val, pct, reward }
   M.list = function () {
     M.ensure();
-    return S().missions.slots.map(function (sl) {
+    return st().slots.map(function (sl) {
       var tr = BY[sl.id], target = targetOf(tr), v = tr.val(S());
       return { id: sl.id, target: target, val: v, pct: Math.max(0, Math.min(1, v / target)), r: sl.r };
     });
@@ -68,7 +81,7 @@
 
   // 毎秒よぶ: 達成した 目標に ごほうび
   M.check = function () {
-    var m = S().missions, got = 0;
+    var m = st(), got = 0;
     M.list().forEach(function (x, i) {
       if (x.val < x.target) return;
       var sl = m.slots[i];

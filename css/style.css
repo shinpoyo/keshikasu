@@ -59,23 +59,11 @@ h1, h2, h3 { font-family: var(--font-jp); font-weight: 900; margin: 0; text-wrap
 .badge-special { background: #B07A10; color: #FFFFFF; }
 .badge-new { background: var(--eraser-pink); color: var(--on-accent); }
 
-/* ---------- タイトル ---------- */
-#screen-title {
-  display: flex; flex-direction: column; align-items: center;
-  padding: 32px 16px; gap: 22px; overflow: auto;
-  background:
-    radial-gradient(circle at 50% 38%, rgba(255,255,255,.55), transparent 60%),
-    var(--paper);
-}
+/* ---------- なまえの 画面の つくえ・ボタン（title- の 名前は むかしの タイトル画面の なごり） ---------- */
 /* 画面が ひくい スマホでも つぶれず スクロールできるように */
-#screen-title > *, #screen-naming > * { flex-shrink: 0; }
-#screen-title > :first-child, #screen-naming > :first-child { margin-top: auto; }
-#screen-title > :last-child, #screen-naming > :last-child { margin-bottom: auto; }
-.title-logo { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.title-sub { font-weight: 900; font-size: 13px; letter-spacing: .3em; color: var(--graphite); }
-.title-name { font-family: var(--font-jp); font-weight: 900; font-size: clamp(48px, 9vw, 88px); letter-spacing: .04em; line-height: 1.05; }
-.title-name.long { font-size: clamp(36px, 7vw, 72px); text-align: center; } /* 長い名前（Eraser Crumb Clicker など）は 小さめ */
-.title-tag { font-family: var(--font-jp); font-weight: 500; font-size: 16px; color: var(--ink-soft); text-align: center; }
+#screen-naming > * { flex-shrink: 0; }
+#screen-naming > :first-child { margin-top: auto; }
+#screen-naming > :last-child { margin-bottom: auto; }
 .title-desk {
   position: relative; width: min(420px, 90vw); aspect-ratio: 42 / 30; border-radius: var(--r-2xl); overflow: hidden;
   background: var(--desk-grain); box-shadow: inset 0 0 0 1px rgba(92,64,30,.12), 0 8px 0 var(--line);
@@ -85,7 +73,6 @@ h1, h2, h3 { font-family: var(--font-jp); font-weight: 900; margin: 0; text-wrap
 .title-eraser { position: absolute; right: 5%; top: 8%; width: 38%; aspect-ratio: 220 / 124; transform: rotate(-14deg); }
 .title-eraser svg { display: block; width: 100%; height: 100%; }
 .title-buttons { display: flex; flex-direction: column; gap: 12px; width: min(340px, 90vw); }
-.title-foot { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .lang-toggle { display: flex; padding: 3px; gap: 2px; border-radius: var(--r-m); background: var(--paper-3); }
 .lang-toggle button {
   min-width: 96px; min-height: 40px; border: none; border-radius: var(--r-s); background: transparent;
@@ -603,6 +590,7 @@ button.kasu-pet:hover { background: var(--paper-3); }
 }
 .guest.is-golden .guest-label { background: #FFF6D6; }
 @media (prefers-reduced-motion: reduce) { .guest, .guest-art, .eraser-btn.swap .eraser-art { animation: none; } }
+:root.reduce-motion .guest, :root.reduce-motion .guest-art, :root.reduce-motion .eraser-btn.swap .eraser-art { animation: none; }
 /* もちかえた けしゴム: いれかわる ときに ぽんっと でる。カスの いろも その けしゴムの いろ */
 .eraser-btn.swap .eraser-art { animation: eraser-swap .45s cubic-bezier(.3,1.5,.5,1); }
 @keyframes eraser-swap { from { transform: scale(.4) rotate(-30deg); opacity: 0; } }
@@ -618,6 +606,7 @@ button.kasu-pet:hover { background: var(--paper-3); }
 .kasu-stage[data-hold="dendo"] .eraser-art svg { animation: dendo-buzz .12s linear infinite; }
 @keyframes dendo-buzz { 0%, 100% { translate: 0 0; } 25% { translate: 1px -1px; } 75% { translate: -1px 1px; } }
 @media (prefers-reduced-motion: reduce) { .kasu-stage[data-hold="dendo"] .eraser-art svg { animation: none; } }
+:root.reduce-motion .kasu-stage[data-hold="dendo"] .eraser-art svg { animation: none; }
 .guest[hidden] { display: none; }
 /* ふしぎなできごと: うすい きいろの まるに「！」 */
 .incident .guest-art { background: radial-gradient(circle, rgba(255,246,214,.98) 0%, rgba(255,246,214,.75) 55%, rgba(255,246,214,0) 72%); }
@@ -626,6 +615,7 @@ button.kasu-pet:hover { background: var(--paper-3); }
   background: #D9534F; color: #FFFFFF; font-weight: 900; font-size: 15px; border: 2px solid #2B2A28; animation: incident-ping 1.2s ease-in-out infinite; }
 @keyframes incident-ping { 50% { transform: scale(1.18); } }
 @media (prefers-reduced-motion: reduce) { .incident-mark { animation: none; } }
+:root.reduce-motion .incident-mark { animation: none; }
 .incident-scene { position: relative; height: 170px; margin: -24px -24px 0; border-radius: 24px 24px 0 0; display: flex; align-items: center; justify-content: center;
   background: var(--desk-grain); }
 .incident-scene svg { filter: drop-shadow(0 4px 0 rgba(43,42,40,.25)); }
@@ -667,6 +657,7 @@ button.kasu-pet:hover { background: var(--paper-3); }
   padding: 24px; border-radius: 24px; background: var(--paper); box-shadow: var(--shadow-soft);
   display: flex; flex-direction: column; gap: 16px; animation: rise .25s ease;
 }
+.modal-card:focus { outline: none; } /* tabindex="-1"（中に おせる ものが ない ときの フォーカス先） */
 .modal-card.wide { width: 1100px; }
 .modal-card.mid { width: 760px; }
 @keyframes rise { from { transform: translateY(16px); opacity: 0; } }
@@ -1256,6 +1247,8 @@ textarea.savebox {
   .kasu-mess.blowing .mess-dot.on { animation: none; opacity: 0; }
   .eraser-btn.fresh .eraser-art { animation: none; }
 }
+:root.reduce-motion .kasu-mess.blowing .mess-dot.on { animation: none; opacity: 0; }
+:root.reduce-motion .eraser-btn.fresh .eraser-art { animation: none; }
 
 /* --- まるめる（ガチャ）の ページ --- */
 .mid-switch { align-self: flex-start; }
@@ -1335,6 +1328,7 @@ textarea.savebox {
 @media (prefers-reduced-motion: reduce) {
   .gacha-machine.turning .gm-knob, .gacha-machine.turning .gm-balls { animation: none; }
 }
+:root.reduce-motion .gacha-machine.turning .gm-knob, :root.reduce-motion .gacha-machine.turning .gm-balls { animation: none; }
 
 /* ひきだし（js/drawer.js） */
 .drawer-btn { margin-left: auto; position: relative; align-self: center; }

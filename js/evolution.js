@@ -251,16 +251,16 @@
     return true;
   };
 
-  // あつめた つぶで つぎの だんかいが でるように なる
+  // あつめた つぶで つぎの だんかいが でるように なる。いくつも 一度に 上がる ことも ある（1 → 6 など）
   E.check = function () {
-    var target = E.stageFor(S().totalCrumbs);
-    if (target > S().stage) {
-      S().tickets = (S().tickets || 0) + E.TIER_TICKETS * (target - S().stage);
+    var from = S().stage, target = E.stageFor(S().totalCrumbs);
+    if (target > from) {
+      S().tickets = (S().tickets || 0) + E.TIER_TICKETS * (target - from);
       S().stage = target;
-      E.unlocked.push(target);
+      E.unlocked.push({ from: from, to: target });
     }
   };
-  E.unlocked = [];
+  E.unlocked = []; // { from, to }（js/main.js で おしらせ）
 
   // ずかんから えらんで つくえに おく
   E.setDesk = function (id) {

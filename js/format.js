@@ -5,9 +5,19 @@
 
   function sig4(v) {
     // 有効数字4桁。1.234 / 56.78 / 912.3
-    if (v >= 100) return v.toFixed(1);
-    if (v >= 10) return v.toFixed(2);
-    return v.toFixed(3);
+    var d = v >= 100 ? 1 : v >= 10 ? 2 : 3;
+    var s = v.toFixed(d);
+    // 丸めで 桁が ふえたら 小数を 1つ へらす（9.9996 → 10.00、99.996 → 100.0）
+    if (d > 1 && Number(s) >= Math.pow(10, 4 - d)) s = v.toFixed(d - 1);
+    return s;
+  }
+
+  // 1.23e45 の かたち。丸めで 10.00 に なったら 桁を 上げる（9.999e9 → 1.00e10）
+  function expo(n) {
+    var e = Math.floor(Math.log10(n));
+    var m = (n / Math.pow(10, e)).toFixed(2);
+    if (Number(m) >= 10) { e++; m = (n / Math.pow(10, e)).toFixed(2); }
+    return { m: m, e: e };
   }
 
   function trimZeros(s) {
@@ -27,24 +37,27 @@
     var out;
     if (n < 1e6) {
       var d = opts.decimals || 0;
-      if (d > 0 && n < 1000 && n !== Math.floor(n)) {
+      // 丸めて 1000 に なる ときは 小数を 出さない（1000 では なく 1,000 と 出す）
+      if (d > 0 && n !== Math.floor(n) && Number(n.toFixed(d)) < 1000) {
         out = trimZeros(n.toFixed(d));
       } else {
         out = comma(Math.floor(n));
       }
     } else if (K.state && K.state.settings && K.state.settings.notation === 'sci') {
-      var e = Math.floor(Math.log10(n));
-      out = trimZeros((n / Math.pow(10, e)).toFixed(2)) + 'e' + e;
+      var x = expo(n);
+      out = trimZeros(x.m) + 'e' + x.e;
     } else {
       var tier = Math.floor(Math.log10(n) / 3);
+      var v = n / Math.pow(1000, tier);
+      var s = sig4(v);
+      // 丸めで 1000.0 になったら単位を上げる
+      if (Number(s) >= 1000) { tier++; v = v / 1000; s = sig4(v); }
       if (tier >= UNITS.length) {
-        var ex = Math.floor(Math.log10(n));
-        out = (n / Math.pow(10, ex)).toFixed(2) + 'e' + ex;
+        // 単位が たりない 大きさは 1.23e45 の かたち
+        var y = expo(n);
+        out = y.m + 'e' + y.e;
       } else {
-        var v = n / Math.pow(1000, tier);
-        // 丸めで 1000.0 になったら単位を上げる
-        if (v >= 999.95) { tier++; v = v / 1000; }
-        out = sig4(v) + UNITS[tier];
+        out = s + UNITS[tier];
       }
     }
     return (neg ? '-' : '') + out;

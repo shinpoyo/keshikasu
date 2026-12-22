@@ -5,16 +5,7 @@
   K.i18n.en = {
     gameName: 'Eraser Crumb Clicker',
     gameNameSub: 'けしカス',
-    tagline: 'A game about raising one tiny eraser crumb.',
-    start: 'Start',
-    continue: 'Continue',
-    continueWith: 'Continue ({n} crumbs)',
-    newGame: 'New game',
-    langJa: 'にほんご',
-    langEn: 'English',
     parents: 'About / このゲームについて',
-    versionNote: 'v{v} ・ No ads. No purchases.',
-    versionNoteAds: 'v{v} ・ No purchases.',
 
     day1: 'DAY 1',
     namingLead: 'A crumb fell on the desk.',
@@ -237,6 +228,8 @@
     stAch: 'Awards',
     stStarted: 'Started on',
     hm: '{h}h {m}m',
+    dh: '{d}d {h}h',
+    mOnly: '{m}m',
 
     shardShop: 'Shard Shop',
     shardShopDesc: 'Things you buy here stay forever, even after going back to the eraser.',

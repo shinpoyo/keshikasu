@@ -58,11 +58,14 @@
 
   // 古いデータや壊れたデータでも動くよう、足りない項目を補う
   function merge(base, data) {
-    if (!data || typeof data !== 'object') return base;
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return base;
     Object.keys(base).forEach(function (k) {
       if (!(k in data)) return;
       var bv = base[k], dv = data[k];
-      if (bv && typeof bv === 'object' && !Array.isArray(bv) && dv && typeof dv === 'object') {
+      if (bv && typeof bv === 'object') {
+        // 入れものの 形が ちがう（null や、配列と 辞書の とりちがえ）ときは はじめの ままに する。
+        // 前は null も 入って しまい、Object.keys(null) などで ゲームが 止まった
+        if (!dv || typeof dv !== 'object' || Array.isArray(bv) !== Array.isArray(dv)) return;
         // buildings・settings・stats・mood は中身も補う。upgrades など辞書はそのまま
         if (k === 'buildings' || k === 'settings' || k === 'stats' || k === 'mood') base[k] = merge(bv, dv);
         else base[k] = dv;

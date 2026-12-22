@@ -76,12 +76,12 @@
   };
 
   // 記録の 見せかた（1時間23分 / 1h 23m）
+  // かかった 時間。かき方は ことばごと（data/i18n の dh・hm・mOnly。hm は きろくの「あそんだ 時間」と おなじ）
   C.fmtTime = function (ms) {
     var m = Math.max(1, Math.round(ms / 60000)), h = Math.floor(m / 60), d = Math.floor(h / 24);
-    var ja = K.lang() === 'ja';
-    if (d >= 1) return ja ? d + '日' + (h % 24) + '時間' : d + 'd ' + (h % 24) + 'h';
-    if (h >= 1) return ja ? h + '時間' + (m % 60) + '分' : h + 'h ' + (m % 60) + 'm';
-    return ja ? m + '分' : m + 'm';
+    if (d >= 1) return K.t('dh', { d: d, h: h % 24 });
+    if (h >= 1) return K.t('hm', { h: h, m: m % 60 });
+    return K.t('mOnly', { m: m });
   };
 
   K.challenge = C;

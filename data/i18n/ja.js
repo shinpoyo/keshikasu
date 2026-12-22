@@ -5,16 +5,7 @@
   K.i18n.ja = {
     gameName: 'けしカス',
     gameNameSub: 'ERASER CRUMB CLICKER',
-    tagline: '消しゴムのカスを育てるゲームです。',
-    start: '始める',
-    continue: '続きから',
-    continueWith: '続きから（{n} つぶ）',
-    newGame: '初めから',
-    langJa: '日本語',
-    langEn: 'English',
     parents: 'このゲームについて / About',
-    versionNote: 'v{v} ・ 広告・課金はありません',
-    versionNoteAds: 'v{v} ・ 課金はありません',
 
     day1: 'DAY 1',
     namingLead: 'つくえにカスが落ちていた。',
@@ -237,6 +228,8 @@
     stAch: 'じっせき',
     stStarted: '始めた日',
     hm: '{h}時間 {m}分',
+    dh: '{d}日 {h}時間',
+    mOnly: '{m}分',
 
     shardShop: 'かけらのお店',
     shardShopDesc: 'ここで買ったものは、消しゴムにもどってもずっと残ります。',

@@ -3,7 +3,7 @@
 消しゴムをこすってカスの「つぶ」を集め、机の上のカスを育てるクリッカーゲーム。
 クッキークリッカーをリスペクトした、だれでも遊べるシュールなブラウザゲームです。
 
-- 企画書（実装仕様）: [docs/spec.md](docs/spec.md)
+- 企画書: [docs/spec.md](docs/spec.md)（最初の v3 の まま。いまの 仕様は コードと 作業履歴が 正）
 - デザイン案: [design/](design/)（Claude のデザインキャンバスで作成した `.dc.html`）
 - 企画案の一覧: [docs/ideas.md](docs/ideas.md)
 - 作業履歴: [docs/worklog/](docs/worklog/README.md)（作業ごとに1ファイル。2026-09-30 までは [docs/worklog.md](docs/worklog.md)）
